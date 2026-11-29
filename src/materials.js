@@ -6,7 +6,7 @@
 export const MATERIALS = {
   wood:       { name: 'Wood',        color: '#b07a45', dark: '#7d5230', skill: 'chop', tier: 1, shape: 'log',     node: 'tree',    perNode: 4, stage: 0 },
   stone:      { name: 'Stone',       color: '#a7adb8', dark: '#7c828d', skill: 'mine', tier: 1, shape: 'chunk',   node: 'boulder', perNode: 4, stage: 0 },
-  redCrystal: { name: 'Red crystal', color: '#ef4b5f', dark: '#b8283c', skill: 'mine', tier: 1, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0 },
+  redCrystal: { name: 'Red crystal', color: '#ef4b5f', dark: '#b8283c', skill: 'mine', tier: 1, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0, crystal: true },
   gold:       { name: 'Gold',        color: '#f5c542', dark: '#c99a1c', skill: 'mine', tier: 2, shape: 'nugget',  node: 'ore',     perNode: 3, stage: 0 },
   // refined items, made in machines
   polishedCrystal: { name: 'Polished crystal', color: '#ff7aa8', dark: '#d94a7c', shape: 'cube', refined: true, stage: 1 },
@@ -15,7 +15,7 @@ export const MATERIALS = {
   // special: a part only the hut makes (planets after Ember); never stored in the shed
   heatShield:      { name: 'Heat shield',      color: '#ff9f43', dark: '#d9731a', shape: 'shield', refined: true, stage: 2, special: true },
   // ready for later planets
-  blueCrystal: { name: 'Blue crystal', color: '#4fa8ff', dark: '#2a6fcc', skill: 'mine', tier: 3, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0 },
+  blueCrystal: { name: 'Blue crystal', color: '#4fa8ff', dark: '#2a6fcc', skill: 'mine', tier: 3, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0, crystal: true },
   ice:         { name: 'Ice',          color: '#bfeaff', dark: '#86c6e6', skill: 'mine', tier: 2, shape: 'chunk',   node: 'boulder', perNode: 4, stage: 0 },
   mushroom:    { name: 'Glow cap',     color: '#b48ef0', dark: '#7d5cc4', skill: 'chop', tier: 2, shape: 'cap',     node: 'shroom',  perNode: 3, stage: 0 },
   // v14: new raw materials: powder piles, obsidian shards, more crystal colours (never yellow)
@@ -24,8 +24,8 @@ export const MATERIALS = {
   carbon:        { name: 'Carbon',         color: '#3a3a44', dark: '#16161c', skill: 'mine', tier: 2, shape: 'pile',    node: 'pile',    perNode: 4, stage: 0 },
   uranium:       { name: 'Uranium',        color: '#7dff6a', dark: '#2fa83a', skill: 'mine', tier: 3, shape: 'pile',    node: 'pile',    perNode: 3, stage: 0, glow: true },
   obsidian:      { name: 'Obsidian',       color: '#3b2f52', dark: '#1a1426', skill: 'mine', tier: 2, shape: 'shard',   node: 'shards',  perNode: 4, stage: 0 },
-  greenCrystal:  { name: 'Green crystal',  color: '#3fd67a', dark: '#1f9a52', skill: 'mine', tier: 2, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0 },
-  purpleCrystal: { name: 'Purple crystal', color: '#b05cf0', dark: '#7a2fc0', skill: 'mine', tier: 3, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0 },
+  greenCrystal:  { name: 'Green crystal',  color: '#3fd67a', dark: '#1f9a52', skill: 'mine', tier: 2, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0, crystal: true },
+  purpleCrystal: { name: 'Purple crystal', color: '#b05cf0', dark: '#7a2fc0', skill: 'mine', tier: 3, shape: 'crystal', node: 'crystal', perNode: 5, stage: 0, crystal: true },
   // v16: each planet's own level-2 items (two raws) ...
   glassOrb:      { name: 'Glass orb',      color: '#a8f0ff', dark: '#4fb6d6', shape: 'orb',     refined: true, stage: 1 },
   brick:         { name: 'Brick',          color: '#e07a4f', dark: '#a8492a', shape: 'brick',   refined: true, stage: 1 },
@@ -44,6 +44,14 @@ export const MATERIALS = {
   crystalBattery: { name: 'Crystal battery', color: '#7affc8', dark: '#22a878', shape: 'battery', refined: true, stage: 2 },
   // ... and the level-4 item on landmark worlds
   starBeacon:     { name: 'Star beacon',     color: '#fff07a', dark: '#e0a020', shape: 'beacon',  refined: true, stage: 2 },
+  // v19: more raws so neighbouring planets never share one: stone kinds, star crystals, plants
+  slate:      { name: 'Slate',      color: '#6f8aa8', dark: '#43597a', skill: 'mine', tier: 1, shape: 'slab',   node: 'slab',   perNode: 5, stage: 0 },
+  reed:       { name: 'Reeds',      color: '#a6d65a', dark: '#5f8f2a', skill: 'chop', tier: 1, shape: 'reed',   node: 'reeds',  perNode: 4, stage: 0 },
+  starQuartz: { name: 'Star quartz', color: '#4fe8d8', dark: '#1fa898', skill: 'mine', tier: 1, shape: 'star4', node: 'star4',  perNode: 5, stage: 0, crystal: true },
+  basalt:     { name: 'Basalt',     color: '#525866', dark: '#2c3038', skill: 'mine', tier: 2, shape: 'hexcol', node: 'basalt', perNode: 5, stage: 0 },
+  sunstar:    { name: 'Sunstar',    color: '#ff8a3d', dark: '#c4521a', skill: 'mine', tier: 2, shape: 'star5',  node: 'star5',  perNode: 5, stage: 0, crystal: true },
+  cactus:     { name: 'Cactus',     color: '#3fae8a', dark: '#1f7a5a', skill: 'chop', tier: 2, shape: 'cactus', node: 'cactus', perNode: 4, stage: 0 },
+  moonstone:  { name: 'Moonstone',  color: '#aebcff', dark: '#6a78d0', skill: 'mine', tier: 3, shape: 'star4',  node: 'star4',  perNode: 4, stage: 0, crystal: true, glow: true },
   // v14: rocket supplies, made by refineries running a rocket blueprint
   fuelCell:  { name: 'Fuel cell', color: '#ff6a3d', dark: '#c23d1a', shape: 'canister', refined: true, stage: 2, supply: true },
   airTank:   { name: 'Air tank',  color: '#7fd8ff', dark: '#3a9ccc', shape: 'tank',     refined: true, stage: 2, supply: true },
@@ -75,6 +83,12 @@ export function icon(id, size = 18) {
     bar: `<path d="M5 7 L15 7 L18 14 L2 14 Z" fill="${c}"/><path d="M5 7 L15 7 L14 9 L6 9 Z" fill="#fff3c0"/><path d="M2 14 L18 14 L17 16 L3 16 Z" fill="${d}"/>`,
     shield: `<path d="M10 2 L17 5 L16 12 Q14 16 10 18 Q6 16 4 12 L3 5 Z" fill="${c}"/><path d="M10 2 L10 18 Q6 16 4 12 L3 5 Z" fill="${d}"/><path d="M7 8 L13 8 M7 11 L13 11" stroke="#fff3e0" stroke-width="1.4"/>`,
     core: `<circle cx="10" cy="10" r="8" fill="${d}"/><circle cx="10" cy="10" r="5.5" fill="${c}"/><circle cx="8.5" cy="8.5" r="2" fill="#e8feff"/><path d="M10 1 L10 4 M10 16 L10 19 M1 10 L4 10 M16 10 L19 10" stroke="${c}" stroke-width="1.6"/>`,
+    slab: `<path d="M2 14 L10 11 L18 14 L10 17 Z" fill="${d}"/><path d="M3 11 L10 8 L17 11 L10 14 Z" fill="${c}"/><path d="M4 8 L10 5.5 L16 8 L10 10.5 Z" fill="${c}" opacity=".85"/><path d="M4 8 L10 10.5 L16 8" stroke="#fff" stroke-width=".7" fill="none" opacity=".5"/>`,
+    reed: `<path d="M6 18 Q5 10 7 3 M10 18 Q10 9 11 2 M14 18 Q15 11 13 4" stroke="${d}" stroke-width="1.6" fill="none"/><ellipse cx="7" cy="5" rx="1.3" ry="2.8" fill="${c}"/><ellipse cx="11" cy="4" rx="1.3" ry="2.8" fill="${c}"/><ellipse cx="13" cy="6" rx="1.3" ry="2.6" fill="${c}"/><path d="M4 18 H16" stroke="${d}" stroke-width="1.4"/>`,
+    star4: `<path d="M10 1 L12.5 7.5 L19 10 L12.5 12.5 L10 19 L7.5 12.5 L1 10 L7.5 7.5 Z" fill="${c}"/><path d="M10 1 L12.5 7.5 L19 10 L10 10 Z" fill="${d}" opacity=".6"/><path d="M10 1 L10 19 M1 10 L19 10" stroke="#fff" stroke-width=".7" opacity=".6"/>`,
+    star5: `<path d="M10 1.5 L12.4 7.2 L18.5 7.6 L13.8 11.6 L15.3 17.6 L10 14.3 L4.7 17.6 L6.2 11.6 L1.5 7.6 L7.6 7.2 Z" fill="${c}"/><path d="M10 1.5 L12.4 7.2 L18.5 7.6 L13.8 11.6 L10 10 Z" fill="${d}" opacity=".55"/><circle cx="8" cy="7.5" r="1" fill="#fff" opacity=".8"/>`,
+    hexcol: `<path d="M3 7 L6 5 L9 7 L9 18 L3 18 Z" fill="${c}"/><path d="M8 5 L11.5 3 L15 5 L15 18 L8 18 Z" fill="${d}"/><path d="M13 9 L15.5 7.5 L18 9 L18 18 L13 18 Z" fill="${c}"/><path d="M3 7 L6 9 L9 7 M8 5 L11.5 7 L15 5" stroke="#9aa3b2" stroke-width=".8" fill="none"/>`,
+    cactus: `<rect x="8" y="3" width="4.5" height="15" rx="2.2" fill="${c}"/><path d="M8 11 H5.5 Q4 11 4 9 V6.5" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M12.5 9 H14.5 Q16 9 16 7 V5" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10.2 4 V17" stroke="${d}" stroke-width=".8"/><circle cx="10.2" cy="2.8" r="1.4" fill="#ff7aa8"/>`,
     orb: `<circle cx="10" cy="10" r="7.5" fill="${c}" opacity=".85"/><circle cx="10" cy="10" r="7.5" fill="none" stroke="${d}" stroke-width="1.4"/><circle cx="7.5" cy="7" r="2.2" fill="#fff" opacity=".85"/><circle cx="12.5" cy="13" r="1.2" fill="#fff" opacity=".5"/>`,
     brick: `<rect x="2" y="6" width="16" height="9" rx="1" fill="${c}"/><rect x="2" y="13" width="16" height="2" fill="${d}"/><path d="M2 10 H18 M8 6 V10 M13 10 V15" stroke="${d}" stroke-width="1"/>`,
     prism: `<path d="M10 2 L17 16 L3 16 Z" fill="${c}"/><path d="M10 2 L17 16 L10 16 Z" fill="${d}"/><path d="M10 2 L8 16" stroke="#fff" stroke-width="1" opacity=".7"/><path d="M14 9 L19 7 M15 11 L19 11 M14 13 L19 15" stroke="#ff6a8a" stroke-width="1"/>`,

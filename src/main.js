@@ -11,7 +11,7 @@ const GAME_KEY = 'bloom-game-v3';
 let game = null;
 try { game = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); } catch (e) {}
 if (!game) game = { planet: 0, seed: 0, crew: [], tools: null, skills: null };
-const P = game.planet === 0 ? PLANET1 : generatePlanet(game.seed, game.planet, game.gen || 1);
+const P = game.planet === 0 ? PLANET1 : generatePlanet(game.seed, game.planet, game.gen || 1, game.avoid || null);
 if (!P.look) P.look = LOOKS.ember;
 // the journey layer: relic pieces, the rocket's cargo hold, the planets behind you, this planet's mission
 if (!game.relics) game.relics = { pick: 0, axe: 0, suit: 0, bag: 0 };
@@ -34,7 +34,7 @@ const woodTint = WOOD_TINT[P.lookName] || null;
 if (woodTint) MATERIALS.wood = { ...MATERIALS.wood, color: woodTint.color, dark: woodTint.dark };
 {
   const maker = P.refiners.find((r) => r.output === 'polishedCrystal');
-  const crystal = maker && Object.keys(maker.inputs).find((m) => /Crystal$/.test(m));
+  const crystal = maker && Object.keys(maker.inputs).find((m) => MATERIALS[m] && MATERIALS[m].crystal);
   if (crystal) MATERIALS.polishedCrystal = { ...MATERIALS.polishedCrystal, color: MATERIALS[crystal].color, dark: MATERIALS[crystal].dark };
 }
 const glsl3 = (hex) => { const c = parseInt(hex.slice(1), 16); return `vec3(${((c >> 16) & 255) / 255}, ${((c >> 8) & 255) / 255}, ${(c & 255) / 255})`; };
@@ -332,6 +332,72 @@ function makeShroom(seed) {
   }
   return grp;
 }
+// slate: stacked flat slabs, a little askew
+function makeSlabs(seed, id) {
+  const r = rng(seed), M = MATERIALS[id], grp = new THREE.Group();
+  let y = 0;
+  for (let i = 0; i < 5; i++) {
+    const w = 1.8 - i * 0.22 + r() * 0.2, h = 0.18 + r() * 0.1;
+    const b = mesh(new THREE.BoxGeometry(w, h, w * (0.7 + r() * 0.2)), i % 2 ? M.dark : M.color, { flatShading: true });
+    b.position.set((r() - 0.5) * 0.25, y + h / 2, (r() - 0.5) * 0.25); b.rotation.y = r() * 0.8; y += h; grp.add(b);
+  }
+  return grp;
+}
+// reeds: a clump of tall stalks with fluffy heads (chopped like trees)
+function makeReeds(seed, id) {
+  const r = rng(seed), M = MATERIALS[id], grp = new THREE.Group();
+  for (let i = 0; i < 16; i++) {
+    const h = 1.2 + r() * 1.1, a = r() * Math.PI * 2, d = r() * 0.8;
+    const st = mesh(new THREE.CylinderGeometry(0.05, 0.07, h, 5), M.dark); st.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d); st.rotation.set((r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25); grp.add(st);
+    const hd = mesh(new THREE.CapsuleGeometry(0.11, 0.34, 3, 6), M.color); hd.position.set(Math.cos(a) * d, h + 0.1, Math.sin(a) * d); grp.add(hd);
+  }
+  return grp;
+}
+// basalt: a cluster of dark hexagonal columns
+function makeBasalt(seed, id) {
+  const r = rng(seed), M = MATERIALS[id], grp = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const h = 0.6 + r() * 1.6, a = (i / 7) * Math.PI * 2, d = i === 0 ? 0 : 0.48;
+    const c = mesh(new THREE.CylinderGeometry(0.28, 0.28, h, 6), i % 2 ? M.dark : M.color, { flatShading: true }); c.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d); grp.add(c);
+  }
+  return grp;
+}
+// cactus: a ribbed column with two arms and a pink flower
+function makeCactus(seed, id) {
+  const r = rng(seed), M = MATERIALS[id], grp = new THREE.Group();
+  const h = 1.6 + r() * 0.6;
+  const body = mesh(new THREE.CylinderGeometry(0.3, 0.34, h, 8), M.color, { flatShading: true }); body.position.y = h / 2; grp.add(body);
+  const top = mesh(new THREE.SphereGeometry(0.3, 8, 6), M.color, { flatShading: true }); top.position.y = h; grp.add(top);
+  for (const sx of [-1, 1]) {
+    const ay = 0.6 + r() * 0.5, al = 0.45 + r() * 0.3;
+    const arm = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.4, 6), M.dark); arm.rotation.z = Math.PI / 2; arm.position.set(sx * 0.45, ay, 0); grp.add(arm);
+    const up = mesh(new THREE.CylinderGeometry(0.15, 0.15, al, 6), M.color, { flatShading: true }); up.position.set(sx * 0.62, ay + al / 2, 0); grp.add(up);
+  }
+  const fl = mesh(new THREE.SphereGeometry(0.12, 6, 4), '#ff7aa8'); fl.position.y = h + 0.3; grp.add(fl);
+  return grp;
+}
+// star crystals: flat-faced 4- or 5-point stars standing up at different angles
+function makeStars(seed, id, points) {
+  const r = rng(seed), M = MATERIALS[id], grp = new THREE.Group();
+  const shape = new THREE.Shape();
+  for (let k = 0; k < points * 2; k++) {
+    const rr = k % 2 ? (points === 4 ? 0.22 : 0.26) : 0.62, a = -Math.PI / 2 + (k * Math.PI) / points;
+    if (k === 0) shape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else shape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 });
+  geo.translate(0, 0, -0.11);
+  const opts = { flatShading: true, emissive: M.color, emissiveIntensity: M.glow ? 0.45 : 0.15 };
+  const n = 3 + Math.floor(r() * 2);
+  for (let i = 0; i < n; i++) {
+    const s = i === 0 ? 1.25 : 0.7 + r() * 0.35;
+    const st = mesh(geo, i % 2 ? M.dark : M.color, opts);
+    const a = r() * Math.PI * 2, d = i === 0 ? 0 : 0.55 + r() * 0.2;
+    st.scale.setScalar(s); st.position.set(Math.cos(a) * d, 0.62 * s, Math.sin(a) * d); st.rotation.set(0, r() * Math.PI, (r() - 0.5) * 0.5);
+    grp.add(st);
+  }
+  return grp;
+}
 // powder piles (sand, ash, carbon, uranium): a soft mound with a few loose grains
 function makePile(seed, id) {
   const r = rng(seed), M = MATERIALS[id];
@@ -370,7 +436,16 @@ function nodeModel(matId, seed) {
     case 'ice': return makeIce(seed);
     case 'mushroom': return makeShroom(seed);
     case 'obsidian': return makeShards(seed);
-    default: if (MATERIALS[matId].node === 'pile') return makePile(seed, matId); return makeCrystal(seed, MATERIALS[matId].color);
+    default: {
+      const nd = MATERIALS[matId].node;
+      if (nd === 'pile') return makePile(seed, matId);
+      if (nd === 'slab') return makeSlabs(seed, matId);
+      if (nd === 'reeds') return makeReeds(seed, matId);
+      if (nd === 'basalt') return makeBasalt(seed, matId);
+      if (nd === 'cactus') return makeCactus(seed, matId);
+      if (nd === 'star4' || nd === 'star5') return makeStars(seed, matId, nd === 'star4' ? 4 : 5);
+      return makeCrystal(seed, MATERIALS[matId].color);
+    }
   }
 }
 function makeOre(seed) {
@@ -918,7 +993,7 @@ for (const rf of refiners) {
     extra: () => {
       const pct = Math.round((rf.t / rfSecs(rf)) * 100);
       const kinds = rf.bp ? [rf.output, rf.alt.output] : [rf.output];
-      const ready = kinds.map((m) => `<span class="store">${icon(m, 18)} ${rf.outs[m] || 0}/${rfStore(rf)}</span>`).join('');
+      const ready = kinds.map((m) => `<span class="store">${icon(m, 18)} ${rf.outs[m] || 0}/${MATERIALS[m].supply ? (rf.outs[m] || 0) + supplyLeft(m) : rfStore(rf)}</span>`).join('');
       return `${ready}${canRun(rf) ? `<span class="prog"><i style="width:${pct}%"></i></span>` : (rf.outs[rfOut(rf)] || 0) >= rfStore(rf) ? '<span class="lock">Tray full: collect to keep it working</span>' : ''}`;
     },
   });
@@ -1038,7 +1113,7 @@ const rocket = { model: makeRocket(), paid: {}, done: false, launching: 0, bpGiv
 const SUP_N = Math.min(8, 4 + Math.floor(game.planet / 2));
 const ROCKET_NEED = { fuelCell: SUP_N, airTank: SUP_N, foodPack: SUP_N, ...(P.hut ? { heatShield: 1 } : {}) };
 rocket.model.position.set(P.rocket.x, 0, P.rocket.z); scene.add(rocket.model);
-colliders.push({ x: P.rocket.x, z: P.rocket.z, r: 2.4 });
+colliders.push({ x: P.rocket.x, z: P.rocket.z, r: 1.85 });   // small enough to step onto the white circle on the pad
 rocket.site = addSite({
   x: P.rocket.x, z: P.rocket.z, reach: 3.3,
   title: () => (rocket.done ? 'Rocket ready' : 'Rocket · restock'),
@@ -1057,7 +1132,7 @@ function refreshRocket() {
 // the rocket's computer prints the blueprints the first time you come near it
 // the rocket hands out a blueprint only when its machine is MAX and ready for it (stand on the white circle)
 function updateRocketBlueprints() {
-  if (!playing || restore < P.restoreGoal || Math.hypot(HOLD_SPOT.x - player.x, HOLD_SPOT.z - player.z) > 1.15) return;
+  if (!playing || restore < P.restoreGoal || Math.hypot(HOLD_SPOT.x - player.x, HOLD_SPOT.z - player.z) > 0.6) return;
   const list = refiners.filter((r) => r.alt && rfMax(r) && !r.bp && !(bag[r.alt.bp] > 0));
   if (!list.length) return;
   for (const r of list) bag[r.alt.bp] = 1;
@@ -2325,7 +2400,7 @@ holdEl.addEventListener('click', (e) => {
   saveGame(); save(); hudDirty = true; renderHold(); retireT = 3;
 });
 function updateHold() {
-  const open = playing && !boarding && !rocket.launching && Math.hypot(HOLD_SPOT.x - player.x, HOLD_SPOT.z - player.z) < 1.15;
+  const open = playing && !boarding && !rocket.launching && Math.hypot(HOLD_SPOT.x - player.x, HOLD_SPOT.z - player.z) < 0.6;
   if (open && (!holdOpen || (holdLockedShown && restore >= P.restoreGoal))) renderHold();
   holdLockedShown = open && restore < P.restoreGoal;
   holdOpen = open;
@@ -2713,7 +2788,7 @@ function begin() {
   playing = true;
   let hinted = false; try { hinted = localStorage.getItem('bloom-hinted') === '1'; localStorage.setItem('bloom-hinted', '1'); } catch (e) {}
   document.getElementById('hint').classList.toggle('gone', hinted);
-  if (!hasSave) toast('Your bubble keeps you alive. Gather wood and stone to make it grow!', true);
+  if (!hasSave) toast(`Your bubble keeps you alive. Gather ${MATERIALS[P.roles.A].name.toLowerCase()} and ${MATERIALS[P.roles.B].name.toLowerCase()} to make it grow!`, true);
 }
 document.getElementById('go').addEventListener('click', begin);
 // arriving at a new planet: keep the travel screen up a moment, then land straight in the game
@@ -2815,7 +2890,7 @@ function flyTo(i) {
   const next = {
     ...game, planet: game.planet + 1, seed: o.seed,
     crew: flying.map((a) => ({ name: a.name, color: a.color })), tools: { ...tools }, skills: { ...skills },
-    visited: [...(game.visited || []), P.name], log, gen: GEN_VERSION,
+    visited: [...(game.visited || []), P.name], log, gen: GEN_VERSION, avoid: { mats: P.materials, look: P.lookName || 'ember' },
     mission: { ...o, tool: rewardTool(o, game), reward: rewardOf(o), upKey: relicUpNext(game) }, offers: null, offersFor: null, course: null,
   };
   try { localStorage.setItem(GAME_KEY, JSON.stringify(next)); localStorage.removeItem(SAVE_KEY); } catch (e) {}
@@ -2903,7 +2978,7 @@ function update(dt) {
     updateRocketBlueprints();
     updateAssembly(dt, t);
     if (!told50 && restore >= P.restoreGoal) { told50 = true; if (!rocket.done) announceRocketUnlocked(); }
-    if (!told75 && restore >= 0.75) { told75 = true; tell75(); }
+    if (!told75 && restore >= 0.75) { told75 = true; if (game.course == null) tell75(); }
     retireT += dt; if (retireT > 2) { retireT = 0; computeRetired(); }
     saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   }

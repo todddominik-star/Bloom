@@ -18,12 +18,13 @@ export const LOOKS = {
 // try seeds until maxing every bubble really covers the whole planet (almost always the first)
 // gen: the generator version. 1 = the first planets (kept as they were, so a planet already being
 // played never changes); 2 = v14: new materials, landmark worlds every 5th planet
-export const GEN_VERSION = 3;   // 3 = v16: each planet's own level 2/3 items; landmark worlds get 6 raws and 6 machines
+export const GEN_VERSION = 4;   // 4 = v19: no raw material shared with the planet you came from; more raws   // 3 = v16: each planet's own level 2/3 items; landmark worlds get 6 raws and 6 machines
 export const isLandmark = (index) => index % 5 === 4;
-export function generatePlanet(seed, index, gen = GEN_VERSION) {
+// avoid: { mats, look } of the planet you're flying from (gen 4): neighbours share no raw material
+export function generatePlanet(seed, index, gen = GEN_VERSION, avoid = null) {
   let P = null;
   for (let a = 0; a < 8; a++) {
-    P = makePlanet(seed + a * 7777, index, gen);
+    P = makePlanet(seed + a * 7777, index, gen, avoid);
     const R = P.generators[0].radii[3] - 0.6;
     let full = true;
     for (let x = -P.radius; x <= P.radius && full; x += 2) for (let z = -P.radius; z <= P.radius; z += 2)
@@ -33,7 +34,7 @@ export function generatePlanet(seed, index, gen = GEN_VERSION) {
   return P;
 }
 
-function makePlanet(seed, index, gen) {
+function makePlanet(seed, index, gen, avoid) {
   let s = (seed * 9301 + 49297) % 2147483647 || 1;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
@@ -49,6 +50,14 @@ function makePlanet(seed, index, gen) {
     const midPool = shuffle([easy[2], 'ice', 'mushroom', 'gold'].filter((m) => m !== A && m !== B));
     C = midPool[0];
     D = shuffle(['gold', 'blueCrystal', 'ice', 'mushroom'].filter((m) => m !== C))[0];
+  } else if (gen >= 4) {
+    // nothing from the planet you just left; the rest of the galaxy is fair game
+    const no = new Set((avoid && avoid.mats) || []);
+    const take = (pool, also = []) => { const p = shuffle(pool.filter((m) => !no.has(m) && !also.includes(m))); return p[0] || shuffle(pool.filter((m) => !also.includes(m)))[0]; };
+    A = take(['wood', 'stone', 'redCrystal', 'sand', 'ash', 'slate', 'reed', 'starQuartz']);
+    B = take(['wood', 'stone', 'redCrystal', 'sand', 'ash', 'slate', 'reed', 'starQuartz'], [A]);
+    C = take(['ice', 'mushroom', 'gold', 'greenCrystal', 'carbon', 'obsidian', 'basalt', 'sunstar', 'cactus'], [A, B]);
+    D = take(['gold', 'blueCrystal', 'ice', 'mushroom', 'purpleCrystal', 'uranium', 'obsidian', 'greenCrystal', 'moonstone', 'sunstar', 'basalt'], [A, B, C]);
   } else {
     // one of the old friends (wood, stone, red crystal) is always near home, so nothing feels alien
     const easy = shuffle(['wood', 'stone', 'redCrystal']);
@@ -64,7 +73,10 @@ function makePlanet(seed, index, gen) {
   // landmark worlds (gen 3): two more raw materials, found all over the planet
   let E = null, F = null;
   if (landmark && gen >= 3) {
-    const extra = shuffle(['wood', 'stone', 'redCrystal', 'sand', 'ash', 'ice', 'mushroom', 'gold', 'greenCrystal', 'carbon', 'obsidian', 'blueCrystal', 'purpleCrystal', 'uranium'].filter((m) => ![A, B, C, D].includes(m)));
+    const all = ['wood', 'stone', 'redCrystal', 'sand', 'ash', 'ice', 'mushroom', 'gold', 'greenCrystal', 'carbon', 'obsidian', 'blueCrystal', 'purpleCrystal', 'uranium', ...(gen >= 4 ? ['slate', 'reed', 'starQuartz', 'basalt', 'sunstar', 'cactus', 'moonstone'] : [])];
+    const no = gen >= 4 ? (avoid && avoid.mats) || [] : [];
+    let extra = shuffle(all.filter((m) => ![A, B, C, D].includes(m) && !no.includes(m)));
+    if (extra.length < 2) extra = shuffle(all.filter((m) => ![A, B, C, D].includes(m)));
     E = extra[0]; F = extra[1];
     roles.E = E; roles.F = F;
   }
@@ -72,7 +84,7 @@ function makePlanet(seed, index, gen) {
   // carbon makes diamonds. Older planets keep polished crystal / gold bar / power core.
   const items = pickItems(gen, rnd, A, B, C, D, E, F);
   const radius = landmark ? 124 + Math.floor(rnd() * 8) : 92 + Math.floor(rnd() * 8);
-  const lookName = pick(['teal', 'dusk', 'sand', 'teal', 'dusk']);
+  const lookName = gen >= 4 && avoid && avoid.look ? pick(['teal', 'dusk', 'sand', 'teal', 'dusk'].filter((l) => l !== avoid.look)) : pick(['teal', 'dusk', 'sand', 'teal', 'dusk']);
   const name = NAMES[Math.floor(rnd() * NAMES.length)];
 
   // ---- the start and the home cluster (Ember's layout, turned to face this start)
@@ -276,20 +288,21 @@ function makePlanet(seed, index, gen) {
 }
 
 // ---- the item recipes (gen 3). Level 2: two raws. Level 3: two level-2 items. Level 4: the star beacon.
-const isCrystal = (m) => /Crystal$/.test(m);
+const isCrystal = (m) => !!(MATERIALS[m] && MATERIALS[m].crystal);
 const is = (...ids) => (m) => ids.includes(m);
 const pairOf = (x, y, f, g) => (f(x) && g(y)) || (f(y) && g(x));
+const stoneLike = (m) => ['stone', 'slate', 'basalt'].includes(m);
 // every match for a pair (a pair can make more than one thing)
 function level2(x, y) {
   const o = [];
-  if (pairOf(x, y, is('sand'), is('ash', 'wood', 'carbon', 'uranium'))) o.push('glassOrb');
-  if (pairOf(x, y, is('carbon'), is('stone', 'obsidian', 'ice'))) o.push('diamond');
-  if (pairOf(x, y, is('stone'), is('sand', 'ash', 'carbon'))) o.push('brick');
-  if (pairOf(x, y, is('gold', 'uranium'), is('stone', 'carbon', 'ash', 'obsidian'))) o.push('alloyIngot');
-  if (pairOf(x, y, is('wood'), is('mushroom'))) o.push('ropeCoil');
+  if (pairOf(x, y, is('sand'), is('ash', 'wood', 'reed', 'carbon', 'uranium', 'basalt'))) o.push('glassOrb');
+  if (pairOf(x, y, is('carbon'), (m) => stoneLike(m) || ['obsidian', 'ice'].includes(m))) o.push('diamond');
+  if (pairOf(x, y, stoneLike, is('sand', 'ash', 'carbon'))) o.push('brick');
+  if (pairOf(x, y, is('gold', 'uranium'), (m) => stoneLike(m) || ['carbon', 'ash', 'obsidian'].includes(m))) o.push('alloyIngot');
+  if (pairOf(x, y, is('wood', 'reed', 'cactus'), is('mushroom', 'reed', 'cactus')) && x !== y) o.push('ropeCoil');
   if (pairOf(x, y, is('ice'), (m) => isCrystal(m) || m === 'sand')) o.push('iceLens');
-  if (pairOf(x, y, isCrystal, (m) => ['stone', 'ice', 'obsidian', 'sand'].includes(m) || isCrystal(m))) o.push('crystalPrism');
-  if (pairOf(x, y, is('obsidian'), is('wood', 'stone', 'ash'))) o.push('obsidianBlade');
+  if (pairOf(x, y, isCrystal, (m) => stoneLike(m) || ['ice', 'obsidian', 'sand'].includes(m) || isCrystal(m))) o.push('crystalPrism');
+  if (pairOf(x, y, is('obsidian'), (m) => stoneLike(m) || ['wood', 'reed', 'ash'].includes(m))) o.push('obsidianBlade');
   return o;
 }
 // nothing fits: polished crystal if there's a crystal in it, gold bar if there's gold or uranium

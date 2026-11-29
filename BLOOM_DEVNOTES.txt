@@ -579,7 +579,7 @@ v18 — one relic reward per planet, Stellar Award, landmark badges
   an upgrade reward (guarded).
 - Test: t24.py.
 
-NOTED FOR NEXT TIME (Todd, Nov 28) — not built
+NOTED FOR NEXT TIME (Todd, Nov 28) — all built in v19
 1. Blueprints are handed out when walking close to the rocket body, not on the
    white circle where Todd interacts with the rocket. v17 code checks the
    circle (HOLD_SPOT, < 1.15) — check whether an old build is cached on his
@@ -600,3 +600,25 @@ NOTED FOR NEXT TIME (Todd, Nov 28) — not built
    fine. Ember keeps its four. Each planet should feel like a new place.
    (Offers are generated from the current planet, so pass P.materials into
    generatePlanet as "avoid"; needs enough raw types per tier, so add more.)
+
+v19 — every planet feels new
+- GENERATOR gen 4: a planet shares NO raw material (and not its look) with the
+  planet you flew from. game.avoid = { mats, look } of the previous planet is
+  saved with the flight and passed to generatePlanet (offers use the same, so
+  the galaxy card matches the planet you get). Repeats from two planets back
+  are fine. Ember keeps wood/stone/red crystal/gold. Older planets unchanged.
+- NEW RAWS: slate (stacked blue-grey slabs), reeds (chopped, tall stalks),
+  star quartz (teal 4-point star crystals), basalt (dark hex columns, tier 2),
+  sunstar (orange 5-point star crystals, tier 2), cactus (chopped, tier 2),
+  moonstone (glowing periwinkle 4-point stars, tier 3). Icons for all.
+  Crystals now carry a crystal:true flag (recipes, crystal tint).
+  Recipes treat slate/basalt like stone, reeds/cactus as fibre (rope coil).
+- The first toast names the planet's own two home materials.
+- From Todd's Nov 28 notes:
+  1. Blueprints and the rocket hold only on the white circle: the rocket's
+     collider shrank (2.4 → 1.85) so you can actually stand on the circle, and
+     both trigger within 0.6 of it (before, 1.15 around a circle you couldn't
+     reach = "close to the body").
+  2. A machine making a rocket supply shows its tray as made/needed (0/4).
+  3. The 75% "decide soon" reminder only appears when no course is set.
+- Tests: t25.mjs (14-planet journey: no shared raws), t26.py.

@@ -37,7 +37,7 @@ export function makeOffers(game, P, generatePlanet) {
     let best = null;
     for (let k = 0; k < 24; k++) {
       const seed = Math.floor(r() * 1e9);
-      const dest = generatePlanet(seed, game.planet + 1);
+      const dest = generatePlanet(seed, game.planet + 1, undefined, { mats: P.materials, look: P.lookName || 'ember' });
       if (used.has(dest.name)) continue;
       const missing = P.materials.filter((m) => !dest.materials.includes(m) && !MATERIALS[m].special);
       if (type === 'delivery' && !missing.length) { if (!best) best = { seed, dest, missing }; continue; }
