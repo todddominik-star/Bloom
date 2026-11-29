@@ -595,5 +595,8 @@ NOTED FOR NEXT TIME (Todd, Nov 28) — not built
    more raw options so that's possible: more stone types and new shapes, e.g.
    4-point and 5-point star crystals, new colours. (Today the home material A
    is always wood, stone or red crystal: "an old friend near home"; that rule
-   would go.) Open question for Todd: none of the CURRENT planet's 4, or never
-   the original Ember 4 (wood, stone, red crystal, gold)?
+   would go.) ANSWERED: no raw material may repeat from the planet you just
+   left (adjacent planets share nothing). Repeats from two planets back are
+   fine. Ember keeps its four. Each planet should feel like a new place.
+   (Offers are generated from the current planet, so pass P.materials into
+   generatePlanet as "avoid"; needs enough raw types per tier, so add more.)
