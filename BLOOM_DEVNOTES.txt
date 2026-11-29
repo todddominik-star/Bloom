@@ -591,3 +591,9 @@ NOTED FOR NEXT TIME (Todd, Nov 28) — not built
 3. The 75%-alive reminder ("the next planets may need a resource, decide soon")
    should only appear when no course is set yet. If Todd already set a course
    (he did at ~10%), skip it.
+4. (Nov 29) Next planet should not reuse the same 4 basic raw materials. Needs
+   more raw options so that's possible: more stone types and new shapes, e.g.
+   4-point and 5-point star crystals, new colours. (Today the home material A
+   is always wood, stone or red crystal: "an old friend near home"; that rule
+   would go.) Open question for Todd: none of the CURRENT planet's 4, or never
+   the original Ember 4 (wood, stone, red crystal, gold)?
