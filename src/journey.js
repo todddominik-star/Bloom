@@ -67,7 +67,7 @@ export function rewardTool(o, game) {
 }
 export function offerText(o, P, game) {
   const reward = '';   // the reward is chosen separately (piece or upgrade)
-  const big = o.landmark ? ` ${o.name} is a big landmark world, and its river is dammed up, and it has six raw materials and a star beacon tower to light.` : '';
+  const big = o.landmark ? ` ${o.name} is a big landmark world, and its river is dammed up, and it has six raw materials and a star beacon tower to light. ` : '';
   if (o.type === 'relic') return big + `"Something hums inside a great rock on ${o.name}." Repair the hut's broken scanner to find it.${reward}`;
   if (o.type === 'help') return big + `"${o.critter} is trapped under a boulder on ${o.name}! Please help." The hut's scanner can find them.${reward}`;
   return big + `${o.name} needs ${o.amount} ${MATERIALS[o.mat].name.toLowerCase()}. There is none there, but ${P.name} has it: load the rocket hold before you go.${reward}`;
@@ -138,4 +138,86 @@ export function stellarHTML(game) {
   const pips = (n, full, ch) => Array.from({ length: 5 }, (_, i) => `<span style="opacity:${i < n ? 1 : 0.25}">${ch}</span>`).join('');
   return `<div class="relic"><b>Gold badges</b><span class="pips">${pips(st.towardPart, 5, '★')}</span><span class="rfx">${st.badges} earned · every 5 make a Stellar Award part</span></div>`
     + `<div class="relic"><b>Stellar Award</b><span class="pips">${pips(st.parts, 5, '◆')}</span><span class="rfx">${st.parts}/5 parts · all 5 give a bonus relic piece or upgrade</span></div>`;
+}
+
+// ---- sectors: a cluster of regular planets around a landmark world. The cluster (names, missions,
+// rewards) is fixed when the sector opens; what each planet is made of is decided when you fly there.
+// Sector 0: Ember + 3 planets, then the landmark. Later sectors: 4 planets, then the landmark.
+const TYPES = ['relic', 'help', 'delivery'];
+// landmark missions never repeat the previous landmark's type, and every round of three uses all three
+export function nextLandmarkType(history, r) {
+  const pos = history.length % 3, last = history[history.length - 1];
+  let pool = pos === 0 ? TYPES.filter((t) => t !== last) : TYPES.filter((t) => !history.slice(history.length - pos).includes(t));
+  if (!pool.length) pool = TYPES.filter((t) => t !== last);
+  return pool[Math.floor(r() * pool.length)];
+}
+export function makeSectorPlan(game, sector, generatePlanet, hereName) {
+  const r = rng((game.seed || 7) * 131 + sector * 7919 + 5);
+  const used = new Set([...(game.visited || []), hereName]);
+  const need = Object.keys(RELICS).filter((k) => !relicDone(game, k));
+  const usedTools = new Set();
+  const pickTool = () => {
+    const fresh = need.filter((k) => !usedTools.has(k));
+    const pool = fresh.length ? fresh : need;
+    const k = pool.length ? pool[Math.floor(r() * pool.length)] : null;
+    if (k) usedTools.add(k);
+    return k;
+  };
+  const count = sector === 0 ? 3 : 4;
+  const types = TYPES.slice();
+  for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
+  if (count === 4) types.push(TYPES[Math.floor(r() * 3)]);
+  const firstIdx = sector * 5 + (sector === 0 ? 1 : 0);
+  const make = (type, idx, landmark) => {
+    let seed = 0, dest = null;
+    for (let k = 0; k < 30; k++) { seed = Math.floor(r() * 1e9); dest = generatePlanet(seed, idx); if (!used.has(dest.name)) break; }
+    used.add(dest.name);
+    const o = { seed, name: dest.name, look: dest.lookName || 'teal', type, tool: pickTool(), landmark };
+    if (type === 'delivery') o.amount = 30 + 10 * Math.min(5, idx);
+    if (type === 'help') o.critter = CRITTER_NAMES[Math.floor(r() * CRITTER_NAMES.length)];
+    return o;
+  };
+  const planets = types.slice(0, count).map((t, i) => make(t, firstIdx + i, false));
+  const history = game.lmHistory || [];
+  const landmark = make(nextLandmarkType(history, r), sector * 5 + 4, true);
+  return { sector, planets, landmark };
+}
+
+// the star chart: the planets behind you, you, and this sector's cluster around its landmark
+export function sectorSVG(game, P, plan, list, course) {
+  const W = 340, H = 200;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">`;
+  const r = rng(game.planet + 5);
+  for (let i = 0; i < 46; i++) s += `<circle cx="${(r() * W).toFixed(1)}" cy="${(r() * H).toFixed(1)}" r="${(0.4 + r() * 1.1).toFixed(2)}" fill="#fff" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
+  const log = (game.log || []).slice(-3);
+  const trail = [...log, { name: P.name, look: P.lookName || 'ember', here: true }];
+  const pos = trail.map((p, i) => ({ x: 22 + i * 30, y: 100 + (i % 2 ? 12 : -12) }));
+  for (let i = 1; i < pos.length; i++) s += `<line x1="${pos[i - 1].x}" y1="${pos[i - 1].y}" x2="${pos[i].x}" y2="${pos[i].y}" stroke="#9fd8ff" stroke-width="2" opacity=".5"/>`;
+  trail.forEach((p, i) => {
+    const { x, y } = pos[i];
+    s += `<circle cx="${x}" cy="${y}" r="${p.here ? 11 : 7}" fill="${LOOK_COLOR[p.look] || '#8aa'}" stroke="${p.here ? '#fff' : 'none'}" stroke-width="2.5"/>`;
+    if (p.badge) s += `<text x="${x + 5}" y="${y - 6}" font-size="10" fill="#ffd65a">★</text>`;
+  });
+  const here = pos[pos.length - 1];
+  s += `<text x="${here.x}" y="${here.y - 16}" font-size="10" font-weight="800" fill="#ffd23f" text-anchor="middle">you</text>`;
+  s += `<text x="${here.x}" y="${here.y + 25}" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">${P.name}</text>`;
+  // the cluster
+  const cx = 238, cy = 100, R = 66;
+  const avail = new Set(list.map((o) => o.name));
+  const n = plan.planets.length;
+  const cpos = plan.planets.map((o, i) => { const a = -Math.PI / 2 + (i * Math.PI * 2) / n + 0.35; return { x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R * 0.78 }; });
+  s += `<ellipse cx="${cx}" cy="${cy}" rx="${R + 22}" ry="${R * 0.78 + 20}" fill="none" stroke="#9fd8ff" stroke-width="1" stroke-dasharray="2 5" opacity=".35"/>`;
+  const target = (o) => (o.landmark ? { x: cx, y: cy } : cpos[plan.planets.indexOf(o)]);
+  list.forEach((o) => { const t = target(o), sel = course === o.name; s += `<line x1="${here.x}" y1="${here.y}" x2="${t.x}" y2="${t.y}" stroke="${sel ? '#ffd23f' : '#9fd8ff'}" stroke-width="${sel ? 2.6 : 1.4}" stroke-dasharray="4 5" opacity="${sel ? 1 : 0.55}"/>`; });
+  plan.planets.forEach((o, i) => {
+    const { x, y } = cpos[i], open = avail.has(o.name), sel = course === o.name, done = (game.visited || []).includes(o.name) || o.name === P.name;
+    s += `<circle cx="${x}" cy="${y}" r="10" fill="${LOOK_COLOR[o.look] || '#8aa'}" opacity="${open ? 1 : 0.35}" stroke="${sel ? '#ffd23f' : '#fff'}" stroke-width="${sel ? 3 : open ? 1.2 : 0}"/>`;
+    if (done) s += `<text x="${x}" y="${y + 4}" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">✓</text>`;
+    s += `<text x="${x}" y="${y + 23}" font-size="10" font-weight="800" fill="#fff" text-anchor="middle" opacity="${open ? 1 : 0.5}">${o.name}</text>`;
+  });
+  const L = plan.landmark, lsel = course === L.name, lopen = avail.has(L.name);
+  s += `<circle cx="${cx}" cy="${cy}" r="17" fill="${LOOK_COLOR[L.look] || '#8aa'}" stroke="${lsel ? '#ffd23f' : '#ffe27a'}" stroke-width="${lsel ? 3.5 : 2}" opacity="${lopen ? 1 : 0.75}"/>`;
+  s += `<text x="${cx}" y="${cy + 5}" font-size="14" fill="#fff8c0" text-anchor="middle">★</text>`;
+  s += `<text x="${cx}" y="${cy + 32}" font-size="10" font-weight="900" fill="#ffe27a" text-anchor="middle">${L.name}</text>`;
+  return s + '</svg>';
 }

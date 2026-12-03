@@ -623,7 +623,7 @@ v19 — every planet feels new
   3. The 75% "decide soon" reminder only appears when no course is set.
 - Tests: t25.mjs (14-planet journey: no shared raws), t26.py.
 
-NOTES FOR v20 (Todd, Dec 2) — holding, more notes coming
+NOTES FOR v20 (Todd, Dec 2) — BUILT in v20 (see below)
 Bugs:
 - Far extractor (exD) 2nd upgrade hard-coded to polishedCrystal (planetgen
   line ~239): use the planet's K2.
@@ -645,3 +645,31 @@ Sectors (agreed):
 - The landmark has a normal mission + reward choice too; dam and tower are
   its extra work (they count toward its gold badge).
 - Galaxy map: draw the cluster around the landmark, visited ones marked.
+
+v20 — sector clusters, names that match, cost fixes
+- SECTORS: game.plans[sector] = { planets, landmark } made once when a sector
+  opens (journey.makeSectorPlan): sector 0 = 3 planets (Ember is world 1),
+  later sectors 4. Each has a fixed name, look, mission type, relic tool
+  (rewards differ while 3+ sets are unfinished). offers() shows the unvisited
+  ones (4→3→2→1); when one is left the course is set automatically (the
+  galaxy still shows it for gathering); then only the landmark. game.course is
+  now the planet NAME. Reward chips (piece/upgrade) stay per planet; a
+  landmark's reward is fixed (its piece, or the next upgrade if that set is
+  done) with no choice.
+- LANDMARK MISSIONS rotate (journey.nextLandmarkType): never the same type as
+  the previous landmark, and each round of three uses all three types.
+  game.lmHistory; seeded with the current landmark's type for older saves.
+- Materials are still decided at flight time (avoid = the planet you leave);
+  the planet's look is forced to the card's (avoid.forceLook); a delivery asks
+  for one of the CURRENT planet's materials (deliveryMat, by seed).
+- NAME BUG: the card and the planet could disagree (cards saved under older
+  planet rules). The flight now stores planetName and the planet always takes
+  the card's name; materials/look are decided with the same inputs.
+- Galaxy chart (journey.sectorSVG): the last planets + you on the left, the
+  sector cluster around its landmark (★) on the right, visited ones ✓ and dim.
+- FIXES: far extractor upgrade used polished crystal everywhere (now the
+  planet's own item); workbench tool upgrades mapped gold bar to the planet's
+  smelter item (raws were already mapped); map symbols + legend for the river
+  dam (wide bar) and the beacon tower (tall spire); the unbuilt monument's
+  sign says the tower rises inside its scaffold as you bring materials.
+- Test: t27.py (Ember → 3 → 2 → 1 → landmark → new sector of 4, names match).

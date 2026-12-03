@@ -84,7 +84,7 @@ function makePlanet(seed, index, gen, avoid) {
   // carbon makes diamonds. Older planets keep polished crystal / gold bar / power core.
   const items = pickItems(gen, rnd, A, B, C, D, E, F);
   const radius = landmark ? 124 + Math.floor(rnd() * 8) : 92 + Math.floor(rnd() * 8);
-  const lookName = gen >= 4 && avoid && avoid.look ? pick(['teal', 'dusk', 'sand', 'teal', 'dusk'].filter((l) => l !== avoid.look)) : pick(['teal', 'dusk', 'sand', 'teal', 'dusk']);
+  const lookName = gen >= 4 && avoid && avoid.forceLook ? (pick(['teal']), avoid.forceLook) : gen >= 4 && avoid && avoid.look ? pick(['teal', 'dusk', 'sand', 'teal', 'dusk'].filter((l) => l !== avoid.look)) : pick(['teal', 'dusk', 'sand', 'teal', 'dusk']);
   const name = NAMES[Math.floor(rnd() * NAMES.length)];
 
   // ---- the start and the home cluster (Ember's layout, turned to face this start)
@@ -236,7 +236,7 @@ function makePlanet(seed, index, gen, avoid) {
   const exC = find(1, 4, start, 55) || find(1, 4), exD = find(-1, 4) || find(0, 4);
   const extractors = [
     { id: 'exC', ...exC, mat: C, build: R({ A: 14, B: 8 }), levels: [{ every: 5, cap: 10 }, { every: 3.5, cap: 20 }, { every: 2.4, cap: 30 }], costs: [R({ A: 16, B: 12 }), R({ B: 18, D: 6 })] },
-    { id: 'exD', ...exD, mat: D, build: R({ B: 16, C: 12 }), levels: [{ every: 7, cap: 8 }, { every: 5, cap: 16 }, { every: 3.5, cap: 24 }], costs: [R({ C: 16, D: 8 }), { polishedCrystal: 4, ...R({ D: 10 }) }] },
+    { id: 'exD', ...exD, mat: D, build: R({ B: 16, C: 12 }), levels: [{ every: 7, cap: 8 }, { every: 5, cap: 16 }, { every: 3.5, cap: 24 }], costs: [R({ C: 16, D: 8 }), { [K2]: 4, ...R({ D: 10 }) }] },
   ];
   const a1 = find(1, 3, start, 60) || find(1, 3), a2 = find(-1, 3) || find(0, 3);
   const astronauts = [[a1.x, a1.z], [a2.x, a2.z]];

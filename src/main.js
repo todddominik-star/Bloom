@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MATERIALS, SUPPLIES, icon, STAGE_CAP, STAGE_NAME } from './materials.js';
 import { PLANET1, NODE_MATERIAL } from './planet.js';
 import { generatePlanet, LOOKS, GEN_VERSION, isLandmark } from './planetgen.js';
-import { RELICS, relicDone, makeOffers, offerTitle, offerText, offerIcon, galaxySVG, relicsHTML, rewardTool, relicUpNext, stellar, stellarHTML, sectorOf, worldInSector, sectorName } from './journey.js';
+import { RELICS, relicDone, makeOffers, offerTitle, offerText, offerIcon, galaxySVG, relicsHTML, rewardTool, relicUpNext, stellar, stellarHTML, makeSectorPlan, sectorSVG, sectorOf, worldInSector, sectorName } from './journey.js';
 
 // ---- which planet are we on? Ember first, then generated planets. The journey (planet number,
 // its seed, the crew who came along, your tools and skills) lives in GAME_KEY; each planet has
@@ -12,6 +12,7 @@ let game = null;
 try { game = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); } catch (e) {}
 if (!game) game = { planet: 0, seed: 0, crew: [], tools: null, skills: null };
 const P = game.planet === 0 ? PLANET1 : generatePlanet(game.seed, game.planet, game.gen || 1, game.avoid || null);
+if (game.planet > 0 && game.planetName) P.name = game.planetName;   // the planet is always called what its galaxy card said
 if (!P.look) P.look = LOOKS.ember;
 // the journey layer: relic pieces, the rocket's cargo hold, the planets behind you, this planet's mission
 if (!game.relics) game.relics = { pick: 0, axe: 0, suit: 0, bag: 0 };
@@ -41,7 +42,7 @@ const glsl3 = (hex) => { const c = parseInt(hex.slice(1), 16); return `vec3(${((
 // suit colours: astronauts wear the colour of the planet they were lost on
 const SUIT_COLORS = ['#7ed957', '#ffb347', '#6ec6ff', '#ff7eb6', '#c59bff', '#ffe066', '#5fe0c0'];
 // Ember's materials play the parts A-D; tool upgrades use whatever plays that part here
-const ROLE_OF = { wood: P.roles.A, stone: P.roles.B, redCrystal: P.roles.C, gold: P.roles.D };
+const ROLE_OF = { wood: P.roles.A, stone: P.roles.B, redCrystal: P.roles.C, gold: P.roles.D, goldBar: (P.refiners.find((r) => r.id === 'smelter') || {}).output || 'goldBar' };
 const remap = (cost) => { const o = {}; for (const [m, n] of Object.entries(cost)) o[ROLE_OF[m] || m] = (o[ROLE_OF[m] || m] || 0) + n; return o; };
 
 // ------------------------------------------------------------------ tuning
@@ -891,7 +892,7 @@ if (P.monument) {
     doneText: 'SHINING ✦',
     cost: () => { if (monument.built) return null; const left = {}; for (const [m, n] of Object.entries(P.monument.cost)) left[m] = n - (monument.paid[m] || 0); return left; },
     pay: (m) => { monument.paid[m] = (monument.paid[m] || 0) + 1; refreshMonument(); },
-    extra: () => (monument.built ? '<span class="lock">Seen from every world in the sector</span>' : '<span class="lock">The Beacon works makes star beacons</span>'),
+    extra: () => (monument.built ? '<span class="lock">Seen from every world in the sector</span>' : '<span class="lock">The tower rises inside its scaffold as you bring materials. The Beacon works makes star beacons.</span>'),
     complete: () => {
       monument.built = true; refreshMonument(); sfx.fanfare(); bloomPulse({ x, z });
       toast(`The star beacon tower is lit! ${P.name} shines for the whole sector.`, true);
@@ -1122,7 +1123,7 @@ rocket.site = addSite({
   cost: () => { if (rocket.done) return null; const left = {}; for (const [m, n] of Object.entries(ROCKET_NEED)) left[m] = n - (rocket.paid[m] || 0); return left; },
   pay: (m) => { rocket.paid[m] = (rocket.paid[m] || 0) + 1; },
   complete: () => { rocket.done = true; sfx.fanfare(); toast('Rocket restocked! Launch whenever you are ready.', true); },
-  extra: () => { const o = game.course != null && game.offers ? game.offers[game.course] : null; return `<span class="lock">${o ? `Course: ${o.name}` : 'No course yet: map → Galaxy'}</span>`; },
+  extra: () => { const o = game.plans ? courseOffer() : null; return `<span class="lock">${o ? `Course: ${o.name}` : 'No course yet: map → Galaxy'}</span>`; },
 });
 function refreshRocket() {
   // whole from the start: nothing to show broken
@@ -2367,7 +2368,8 @@ const bagOrder = () => [...new Set([...P.materials, ...P.refined, ...Object.keys
 // the hold only takes what a planet ahead has asked for (a delivery), and only as much as they asked
 function holdWants() {
   const w = {};
-  (game.offers || []).forEach((o, i) => { if (o.type === 'delivery' && (game.course == null || game.course === i)) w[o.mat] = Math.max(w[o.mat] || 0, o.amount); });
+  if (!game.plans) return w;
+  offers().forEach((o) => { if (o.type === 'delivery' && (game.course == null || game.course === o.name)) w[o.mat] = Math.max(w[o.mat] || 0, o.amount); });
   return w;
 }
 function renderHold() {
@@ -2515,6 +2517,8 @@ function drawMap() {
     if (shape === 'circle') g.arc(0, 0, R, 0, Math.PI * 2);
     else if (shape === 'square') g.rect(-R, -R, R * 2, R * 2);
     else if (shape === 'bar') g.rect(-R * 0.55, -R * 1.5, R * 1.1, R * 3);
+    else if (shape === 'dam') { g.rect(-R * 1.6, -R * 0.6, R * 3.2, R * 1.2); g.moveTo(-R * 0.55, -R * 0.6); g.lineTo(-R * 0.55, R * 0.6); g.moveTo(R * 0.55, -R * 0.6); g.lineTo(R * 0.55, R * 0.6); }
+    else if (shape === 'tower') { g.moveTo(0, -R * 2); g.lineTo(R * 0.65, R); g.lineTo(-R * 0.65, R); g.closePath(); }
     else if (shape === 'house') { g.moveTo(0, -R * 1.3); g.lineTo(R, -R * 0.2); g.lineTo(R, R); g.lineTo(-R, R); g.lineTo(-R, -R * 0.2); g.closePath(); }
     else { g.moveTo(0, -R * 1.3); g.lineTo(R * 1.15, R); g.lineTo(-R * 1.15, R); g.closePath(); }
     g.fill(); g.stroke(); g.restore();
@@ -2527,8 +2531,8 @@ function drawMap() {
   for (const br of bridges) mark(br.def.at[0], br.def.at[1], 'bar', br.repaired, Math.atan2(br.tz, br.tx));
   mark(P.rocket.x, P.rocket.z, 'tri', rocket.done);
   if (hut) mark(P.hut.x, P.hut.z, 'house', hutMax());
-  if (dam) mark(dam.x, dam.z, 'bar', dam.cleared);
-  if (monument) { g.save(); g.translate(px(monument.x), pz(monument.z)); g.fillStyle = monument.built ? '#ffd23f' : '#ff5a5a'; g.strokeStyle = '#fff'; g.lineWidth = 1.4 * dpr; g.beginPath(); g.moveTo(0, -R * 1.8); g.lineTo(R * 0.7, R); g.lineTo(-R * 0.7, R); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  if (dam) mark(dam.x, dam.z, 'dam', dam.cleared);
+  if (monument) mark(monument.x, monument.z, 'tower', monument.built);
   // the rock the scanner found: a gold star until it's open
   if (targetRock && ms.found && !ms.cracked) {
     g.save(); g.translate(px(targetRock.x), pz(targetRock.z)); g.fillStyle = '#ffd23f'; g.strokeStyle = '#fff'; g.lineWidth = 1.6 * dpr; g.beginPath();
@@ -2771,6 +2775,8 @@ try { hasSave = !!localStorage.getItem(SAVE_KEY); } catch (e) {}
 document.getElementById('go').textContent = hasSave || game.planet > 0 ? 'Continue' : 'Start';
 document.querySelector('.maphead b').textContent = P.name;
 if (hut) document.getElementById('lg-hut').classList.remove('gone');
+if (dam) document.getElementById('lg-dam').classList.remove('gone');
+if (monument) document.getElementById('lg-tower').classList.remove('gone');
 if (game.planet > 0) document.getElementById('intro').textContent = `Planet ${game.planet + 1}: ${P.name}. A new dead world, two more lost astronauts, and a hut that needs fixing. Your crew came with you.`;
 if (hasSave || game.planet > 0) { document.getElementById('fresh').classList.remove('gone'); }
 function showTravel(name) {
@@ -2803,21 +2809,45 @@ document.getElementById('fresh').addEventListener('click', startOver);
 // ------------------------------------------------------------------ the galaxy: where you've been and where to next
 const galEl = document.getElementById('galaxy');
 let galFly = false;
-function offers() {
-  const key = game.planet + ':' + P.name;
-  if (!game.offers || game.offersFor !== key) { game.offers = makeOffers(game, P, generatePlanet); game.offersFor = key; game.course = null; saveGame(); }
-  return game.offers;
+// the sector's cluster, made once when the sector opens (names, missions, rewards never change)
+function sectorPlan(sec) {
+  if (!game.plans) game.plans = {};
+  if (!game.plans[sec]) {
+    if (!game.lmHistory) game.lmHistory = isLandmark(game.planet) && MISSION ? [MISSION.type] : [];
+    for (const k of Object.keys(game.plans)) if (+k < sec) delete game.plans[k];
+    game.plans[sec] = makeSectorPlan(game, sec, generatePlanet, P.name);
+    game.lmHistory.push(game.plans[sec].landmark.type);
+    saveGame();
+  }
+  return game.plans[sec];
 }
+// a delivery asks for something from the planet you're on now
+function deliveryMat(o) {
+  const mats = P.materials.filter((m) => !MATERIALS[m].special);
+  return mats[o.seed % mats.length];
+}
+// what you can fly to next: the sector's planets you haven't visited (4 → 3 → 2 → 1), then its landmark
+function offers() {
+  const next = game.planet + 1, plan = sectorPlan(Math.floor(next / 5));
+  let list = isLandmark(next) ? [plan.landmark] : plan.planets.filter((o) => !(game.visited || []).includes(o.name) && o.name !== P.name);
+  if (!list.length) list = [plan.landmark];
+  for (const o of list) if (o.type === 'delivery') o.mat = deliveryMat(o);
+  if (list.length === 1 && game.course !== list[0].name) { game.course = list[0].name; saveGame(); }   // the last one: course set for you
+  if (game.course && !list.some((o) => o.name === game.course)) game.course = null;
+  return list;
+}
+function courseOffer() { return game.course ? offers().find((o) => o.name === game.course) || null : null; }
 function renderGalaxy() {
   const list = offers();
-  document.getElementById('galmap').innerHTML = galaxySVG(game, P, list, game.course);
+  document.getElementById('galmap').innerHTML = sectorSVG(game, P, sectorPlan(Math.floor((game.planet + 1) / 5)), list, game.course);
   const nextIdx = game.planet + 1;
   const sectorLine = `Sector ${sectorOf(game.planet)}: ${sectorName(game.planet)} · world ${worldInSector(game.planet)} of 5${isLandmark(game.planet) ? ' (landmark)' : ''}. ` + (isLandmark(nextIdx) ? 'Next: the sector\'s big landmark world. ' : worldInSector(nextIdx) === 1 ? `Next: a new sector, ${sectorName(nextIdx)}. ` : '');
-  document.getElementById('galhint').textContent = sectorLine + (galFly ? 'Where to next? Pick a planet to fly there.' : (MISSION || game.planet === 0 ? missionStatus() + ' ' : '') + 'Set a course before you launch, so you can load the rocket hold for a delivery.');
+  const only = list.length === 1 ? (list[0].landmark ? `Next is the sector's landmark world, ${list[0].name}: your course is set. ` : `${list[0].name} is the last planet of the cluster: your course is set. `) : '';
+  document.getElementById('galhint').textContent = sectorLine + only + (galFly ? 'Where to next? Pick a planet to fly there.' : (MISSION || game.planet === 0 ? missionStatus() + ' ' : '') + 'Set a course before you launch, so you can load the rocket hold for a delivery.');
   document.getElementById('offers').innerHTML = list.map((o, i) => {
-    const sel = game.course === i;
+    const sel = game.course === o.name;
     const have = o.type === 'delivery' ? `<span class="ohave">${icon(o.mat, 16)} in your rocket hold: ${game.cargo[o.mat] || 0}/${o.amount}</span>` : '';
-    const btn = galFly ? `<button class="obtn go" data-fly="${i}">Fly to ${o.name}</button>` : `<button class="obtn${sel ? ' on' : ''}" data-course="${i}">${sel ? '✓ Course set' : 'Set course'}</button>`;
+    const btn = galFly ? `<button class="obtn go" data-fly="${i}">Fly to ${o.name}</button>` : list.length === 1 ? '<span class="ohave">✓ Course set</span>' : `<button class="obtn${sel ? ' on' : ''}" data-course="${i}">${sel ? '✓ Course set' : 'Set course'}</button>`;
     return `<div class="offer${sel ? ' on' : ''}"><div class="ohead"><span class="oicon">${offerIcon(o.type)}</span><b>${offerTitle(o)}</b><i>${o.name}</i></div><p>${offerText(o, P, game)}</p>${rewardChips(o, i)}${have}${btn}</div>`;
   }).join('') + bonusBox();
   document.getElementById('relics').innerHTML = relicsHTML(game) + stellarHTML(game);
@@ -2825,6 +2855,12 @@ function renderGalaxy() {
 // each mission gives one relic reward: you pick a piece or an upgrade (when an assembled relic has a level left)
 function rewardOptions(o) {
   const opts = [];
+  if (o.landmark) {   // a landmark's relic reward is set for you: its piece, or the next upgrade if that set is done
+    const k = rewardTool(o, game), u = relicUpNext(game);
+    if (k) return [{ id: 'piece', label: `◆ ${RELICS[k].pieces[game.relics[k] || 0]} <small>${RELICS[k].name} ${(game.relics[k] || 0) + 1}/${RELICS[k].pieces.length}</small>` }];
+    if (u) return [{ id: 'upgrade', label: `⬆ ${RELICS[u].name} → level ${(game.relicLv[u] || 0) + 1}` }];
+    return [];
+  }
   const k = rewardTool(o, game);
   if (k) opts.push({ id: 'piece', label: `◆ ${RELICS[k].pieces[game.relics[k] || 0]} <small>${RELICS[k].name} ${(game.relics[k] || 0) + 1}/${RELICS[k].pieces.length}</small>` });
   const u = relicUpNext(game);
@@ -2863,9 +2899,9 @@ function closeGalaxy() { galEl.classList.add('gone'); if (playing) paused = fals
 galEl.addEventListener('click', (e) => {
   if (e.target === galEl || e.target.closest('#galclose')) { closeGalaxy(); return; }
   const c = e.target.closest('[data-course]');
-  if (c) { const i = +c.dataset.course; game.course = game.course === i ? null : i; saveGame(); sfx.pay(); renderGalaxy(); hudDirty = true; return; }
+  if (c) { const nm = offers()[+c.dataset.course].name; game.course = game.course === nm ? null : nm; saveGame(); sfx.pay(); renderGalaxy(); hudDirty = true; return; }
   const rw = e.target.closest('[data-reward]');
-  if (rw) { const [i, id] = rw.dataset.reward.split(':'); game.offers[+i].reward = id; saveGame(); sfx.pay(); renderGalaxy(); return; }
+  if (rw) { const [i, id] = rw.dataset.reward.split(':'); offers()[+i].reward = id; saveGame(); sfx.pay(); renderGalaxy(); return; }
   const bn = e.target.closest('[data-bonus]');
   if (bn) { takeBonus(bn.dataset.bonus); return; }
   const f = e.target.closest('[data-fly]');
@@ -2873,11 +2909,12 @@ galEl.addEventListener('click', (e) => {
 });
 document.getElementById('galbtn').addEventListener('click', () => openGalaxy(false));
 function nextLabel() {
-  const o = game.course != null && game.offers ? game.offers[game.course] : null;
+  const o = courseOffer();
   return o ? `Fly to ${o.name}` : 'Choose the next planet';
 }
 document.getElementById('next').addEventListener('click', () => {
-  if (game.course != null && game.offers && game.offers[game.course]) flyTo(game.course);
+  const o = courseOffer();
+  if (o) flyTo(offers().indexOf(o));
   else openGalaxy(true);
 });
 document.getElementById('wingal').addEventListener('click', () => openGalaxy(true));
@@ -2890,7 +2927,8 @@ function flyTo(i) {
   const next = {
     ...game, planet: game.planet + 1, seed: o.seed,
     crew: flying.map((a) => ({ name: a.name, color: a.color })), tools: { ...tools }, skills: { ...skills },
-    visited: [...(game.visited || []), P.name], log, gen: GEN_VERSION, avoid: { mats: P.materials, look: P.lookName || 'ember' },
+    visited: [...(game.visited || []), P.name], log, gen: GEN_VERSION, avoid: { mats: P.materials, look: P.lookName || 'ember', forceLook: o.look },
+    planetName: o.name,
     mission: { ...o, tool: rewardTool(o, game), reward: rewardOf(o), upKey: relicUpNext(game) }, offers: null, offersFor: null, course: null,
   };
   try { localStorage.setItem(GAME_KEY, JSON.stringify(next)); localStorage.removeItem(SAVE_KEY); } catch (e) {}
