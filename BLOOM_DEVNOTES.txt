@@ -622,3 +622,26 @@ v19 — every planet feels new
   2. A machine making a rocket supply shows its tray as made/needed (0/4).
   3. The 75% "decide soon" reminder only appears when no course is set.
 - Tests: t25.mjs (14-planet journey: no shared raws), t26.py.
+
+NOTES FOR v20 (Todd, Dec 2) — holding, more notes coming
+Bugs:
+- Far extractor (exD) 2nd upgrade hard-coded to polishedCrystal (planetgen
+  line ~239): use the planet's K2.
+- Workbench tool upgrade costs (UPGRADES in main.js) are hard-coded to Ember
+  materials (wood/stone/redCrystal/gold/goldBar): map them to this planet's
+  roles A/B/C/D and the smelter's item, so tools can still be upgraded later.
+- Map: no symbols/legend for the river dam and the star beacon tower.
+- Monument looks like a wire scaffold until built (by design): add a sign line
+  "The tower rises as you bring materials" so it reads as a build site.
+Sectors (agreed):
+- A sector is a cluster: 4 regular planets around a central landmark. Ember is
+  world 1 of sector 1 (Ember + 3 offered, then the landmark); later sectors
+  are 4 offered + landmark. The cluster's planets (name, mission type, reward
+  choice) are fixed when the sector opens; each launch offers the unvisited
+  ones (4→3→2→1), visited counts whether or not the mission was finished;
+  then only the landmark. After the landmark a new sector opens.
+- Each planet's materials and look are decided at flight time (avoiding the
+  planet you're leaving); a delivery asks for something from where you are.
+- The landmark has a normal mission + reward choice too; dam and tower are
+  its extra work (they count toward its gold badge).
+- Galaxy map: draw the cluster around the landmark, visited ones marked.
