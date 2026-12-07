@@ -673,3 +673,12 @@ v20 — sector clusters, names that match, cost fixes
   dam (wide bar) and the beacon tower (tall spire); the unbuilt monument's
   sign says the tower rises inside its scaffold as you bring materials.
 - Test: t27.py (Ember → 3 → 2 → 1 → landmark → new sector of 4, names match).
+
+v21 — bubble repairs take one element; signs pause after each level
+- Bubble generator costs: repair (build) = ONE base element, alternating
+  between the tier's pair from bubble to bubble (12 + 5·tier); LVL 2 = two
+  base elements; LVL 3 = two refined; MAX = one manufactured. Ember too.
+- Every sign with levels (bubbles, machines, extractors, shed, hut, ...): when
+  a level finishes, the sign waits (s.wait) until you step out of reach and
+  come back, so surplus stays in your pack. The sign says "Step away and back
+  to keep building" meanwhile.

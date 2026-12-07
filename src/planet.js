@@ -6,9 +6,11 @@
 // Every bubble follows the same pattern: LVL 1 (build) raw, LVL 2 more raw, LVL 3 refined items,
 // LVL 4 (MAX) manufactured items. Counts stay small near home and grow farther out.
 const GEN_MATS = [['wood', 'stone'], ['stone', 'redCrystal'], ['redCrystal', 'gold'], ['gold', 'redCrystal']];
-export function genCost(tier, step) {
+// the repair (build) takes ONE base element, alternating between the pair from bubble to bubble,
+// so the other element in your pack isn't swept into the next level
+export function genCost(tier, step, i = 0) {
   const [a, b] = GEN_MATS[tier];
-  if (step === 0) return { [a]: 8 + 3 * tier, [b]: 5 + 2 * tier };
+  if (step === 0) return { [i % 2 ? b : a]: 12 + 5 * tier };
   if (step === 1) return { [a]: 14 + 4 * tier, [b]: 9 + 3 * tier };
   if (step === 2) return { polishedCrystal: tier < 2 ? 1 : 2, goldBar: tier < 3 ? 1 : 2 };
   return { powerCore: tier < 3 ? 1 : 2 };
@@ -44,7 +46,7 @@ export const PLANET1 = {
     const maxStep = RADII.length - 1;
     return {
       id: 'g' + i, x, z, built: i === 0, radii: RADII,
-      build: i === 0 ? null : genCost(tier, 0),
+      build: i === 0 ? null : genCost(tier, 0, i),
       costs: [1, 2, 3].map((s) => genCost(tier, s)), tier,
     };
   }),

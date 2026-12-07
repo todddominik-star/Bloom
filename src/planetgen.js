@@ -173,16 +173,17 @@ function makePlanet(seed, index, gen, avoid) {
   gensP.forEach((g) => placed.push({ x: g.x, z: g.z, r: 4 }));
   const GEN = [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'C']];
   const { K2, S2, A3 } = items;
-  const genCost = (tier, step) => {
+  // repair: one base element (alternating bubble to bubble); LVL 2: two base; LVL 3: two refined; MAX: one manufactured
+  const genCost = (tier, step, i = 0) => {
     const [a, b] = GEN[tier];
-    if (step === 0) return R({ [a]: 8 + 3 * tier, [b]: 5 + 2 * tier });
+    if (step === 0) return R({ [i % 2 ? b : a]: 12 + 5 * tier });
     if (step === 1) return R({ [a]: 14 + 4 * tier, [b]: 9 + 3 * tier });
     if (step === 2) return { [K2]: tier < 2 ? 1 : 2, [S2]: tier < 3 ? 1 : 2 };
     return { [A3]: tier < 3 ? 1 : 2 };
   };
   const generators = gensP.map((g, i) => {
     const tier = Math.min(3, Math.floor(Math.hypot(g.x - home.x, g.z - home.z) / 40));
-    return { id: 'g' + i, x: g.x, z: g.z, built: i === 0, radii: RADII, build: i === 0 ? null : genCost(tier, 0), costs: [1, 2, 3].map((st) => genCost(tier, st)), tier };
+    return { id: 'g' + i, x: g.x, z: g.z, built: i === 0, radii: RADII, build: i === 0 ? null : genCost(tier, 0, i), costs: [1, 2, 3].map((st) => genCost(tier, st)), tier };
   });
 
   // ---- bridges: two crossings, the near one wood and stone, the far one a special material

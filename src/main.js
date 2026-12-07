@@ -733,6 +733,7 @@ function renderSite(site) {
     html += '</span>';
   }
   if (site.extra) html += site.extra();
+  if (site.wait) html += '<span class="lock">Step away and back to keep building</span>';
   site.el.innerHTML = html;
 }
 
@@ -1657,7 +1658,9 @@ function updateSites(dt) {
     const c = s.cost();
     const near = Math.hypot(s.x - player.x, s.z - player.z) < s.reach;
     s.near = near;
-    if (!near || !c || !s.pay || (s.locked && s.locked()) || (s.hidden && s.hidden())) continue;   // nothing pays into a sign you can't see
+    // after a level finishes, the sign waits until you step away and come back, so your surplus stays in the pack
+    if (!near && s.wait) { s.wait = false; renderSite(s); }
+    if (!near || !c || !s.pay || s.wait || (s.locked && s.locked()) || (s.hidden && s.hidden())) continue;   // nothing pays into a sign you can't see
     if (payT > 0) continue;
     const need = Object.entries(c).find(([m, n]) => n > 0 && (bag[m] || 0) > 0);
     if (!need) continue;
@@ -1669,7 +1672,7 @@ function updateSites(dt) {
     fly(m, playerChest(), new THREE.Vector3(s.x, 1.2, s.z));
     renderSite(s);
     const left = s.cost();
-    if (left && Object.values(left).every((n) => n <= 0)) { s.complete(); renderSite(s); }
+    if (left && Object.values(left).every((n) => n <= 0)) { s.complete(); s.wait = !!s.cost(); renderSite(s); }
   }
 }
 
