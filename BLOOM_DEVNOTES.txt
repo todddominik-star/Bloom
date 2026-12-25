@@ -699,3 +699,16 @@ v22 — Todd's Dec 24 nits
   Older plans with a repeated name get the later copy renamed once
   (fixPlanNames); the course keeps the first.
 - Test: t28.py.
+
+NOTED FOR NEXT TIME (Todd, Dec 25) — not built, more notes may follow
+1. ROCKET SUPPLY LANE FINISHES ITSELF: once a machine has made all the rocket
+   needs of its blueprint item, switch it back to its primary item
+   automatically and disable the disc that activates the rocket supply lane.
+   - The alternate (rocket) lane needs no give-back: its material intake is
+     already limited to what's needed (supplyLeft).
+   - KEEP the v22 give-back (rfUnneeded) for the primary lane. Don't remove it.
+2. LAG ON BUBBLE GENERATOR UPGRADE: about 1 second of laggy movement during the
+   expansion animation, then smooth again. Most noticeable on landmark worlds.
+   The game otherwise runs well. Cause not known yet: measure first.
+Open question for Todd: should the disabled disc disappear, or stay greyed out
+with a "done" mark?
