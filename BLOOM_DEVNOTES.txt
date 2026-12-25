@@ -682,3 +682,20 @@ v21 — bubble repairs take one element; signs pause after each level
   a level finishes, the sign waits (s.wait) until you step out of reach and
   come back, so surplus stays in your pack. The sign says "Step away and back
   to keep building" meanwhile.
+
+v22 — Todd's Dec 24 nits
+- Refinery tray: the pickup sign now refreshes when an item finishes (before,
+  the last item of a run left the bar stuck at 85-99% and the count stale
+  until you walked to the pad).
+- A machine whose item is retired (nothing on the planet needs it) stops taking
+  materials and stops working; its load sign says so, and its leftover hopper
+  contents come back at the pickup pad (rfUnneeded).
+- Nothing grows on a sign/drop-off pad or under a great rock: clearBlockedNodes
+  removes those nodes for good (also at the monument), before and after load.
+- The rocket takes restock supplies only on the white circle (its sign moved
+  there, reach 0.6), like the hold and blueprints.
+- Planet names: sector plans now draw names from a list of mythology names in
+  plain English letters (journey.MYTH_NAMES), never repeating on the journey.
+  Older plans with a repeated name get the later copy renamed once
+  (fixPlanNames); the course keeps the first.
+- Test: t28.py.

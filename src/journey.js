@@ -144,6 +144,34 @@ export function stellarHTML(game) {
 // rewards) is fixed when the sector opens; what each planet is made of is decided when you fly there.
 // Sector 0: Ember + 3 planets, then the landmark. Later sectors: 4 planets, then the landmark.
 const TYPES = ['relic', 'help', 'delivery'];
+// planet names for the sector maps: figures and places from the world's mythologies, in plain English letters
+export const MYTH_NAMES = ['Aether', 'Astraea', 'Atlas', 'Aurora', 'Brigid', 'Calypso', 'Ceres', 'Danu', 'Demeter', 'Eos', 'Epona', 'Flora', 'Freya', 'Frigg',
+  'Gaia', 'Hebe', 'Helios', 'Hestia', 'Hyperion', 'Idun', 'Iris', 'Janus', 'Juno', 'Luna', 'Maia', 'Nanna', 'Nyx', 'Oceanus', 'Pomona', 'Rhea', 'Selene',
+  'Skadi', 'Sol', 'Tethys', 'Themis', 'Vesta', 'Avalon', 'Asgard', 'Elysium', 'Olympus', 'Arcadia', 'Hesperia', 'Lyonesse', 'Tir Na Nog', 'Ys',
+  'Freyr', 'Baldur', 'Bragi', 'Njord', 'Sif', 'Heimdall', 'Mimir', 'Ullr', 'Eir', 'Saga', 'Lugh', 'Morrigan', 'Aine', 'Cerridwen', 'Rhiannon', 'Arawn',
+  'Bast', 'Hathor', 'Isis', 'Osiris', 'Thoth', 'Anubis', 'Nut', 'Geb', 'Shu', 'Tefnut', 'Pele', 'Hina', 'Maui', 'Tane', 'Rangi', 'Papa', 'Inti', 'Quilla',
+  'Pachamama', 'Amaterasu', 'Tsukuyomi', 'Inari', 'Benten', 'Raiden', 'Kaguya', 'Chang E', 'Houyi', 'Nuwa', 'Fuxi', 'Indra', 'Surya', 'Chandra',
+  'Ganga', 'Lakshmi', 'Ushas', 'Agni', 'Vayu', 'Mithra', 'Anahita', 'Ishtar', 'Shamash', 'Enki', 'Ninlil', 'Marduk', 'Tiamat', 'Orion', 'Perseus',
+  'Andromeda', 'Cassiope', 'Pegasus', 'Phoenix', 'Gryphon', 'Hydra', 'Lyra', 'Cygnus', 'Electra', 'Merope', 'Alcyone', 'Taygete', 'Celaeno', 'Sterope'];
+// one more name nobody on this journey (or in this sector) has used yet
+function freshName(r, used) {
+  const pool = MYTH_NAMES.filter((n) => !used.has(n));
+  const n = pool.length ? pool[Math.floor(r() * pool.length)] : 'New ' + MYTH_NAMES[Math.floor(r() * MYTH_NAMES.length)] + ' ' + (used.size + 1);
+  used.add(n);
+  return n;
+}
+// an older sector plan could hold the same name twice (or a visited one): rename the later copies
+export function fixPlanNames(plan, game, hereName) {
+  const used = new Set([...(game.visited || []), hereName]);
+  const seen = new Set();
+  const r = rng((game.seed || 7) * 17 + plan.sector * 101 + 3);
+  let changed = false;
+  for (const o of [...plan.planets, plan.landmark]) {
+    if (seen.has(o.name)) { const nm = freshName(r, new Set([...used, ...seen])); o.name = nm; changed = true; }
+    seen.add(o.name);
+  }
+  return changed;
+}
 // landmark missions never repeat the previous landmark's type, and every round of three uses all three
 export function nextLandmarkType(history, r) {
   const pos = history.length % 3, last = history[history.length - 1];
@@ -170,9 +198,8 @@ export function makeSectorPlan(game, sector, generatePlanet, hereName) {
   const firstIdx = sector * 5 + (sector === 0 ? 1 : 0);
   const make = (type, idx, landmark) => {
     let seed = 0, dest = null;
-    for (let k = 0; k < 30; k++) { seed = Math.floor(r() * 1e9); dest = generatePlanet(seed, idx); if (!used.has(dest.name)) break; }
-    used.add(dest.name);
-    const o = { seed, name: dest.name, look: dest.lookName || 'teal', type, tool: pickTool(), landmark };
+    seed = Math.floor(r() * 1e9); dest = generatePlanet(seed, idx);
+    const o = { seed, name: freshName(r, used), look: dest.lookName || 'teal', type, tool: pickTool(), landmark };   // names never repeat
     if (type === 'delivery') o.amount = 30 + 10 * Math.min(5, idx);
     if (type === 'help') o.critter = CRITTER_NAMES[Math.floor(r() * CRITTER_NAMES.length)];
     return o;

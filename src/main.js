@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MATERIALS, SUPPLIES, icon, STAGE_CAP, STAGE_NAME } from './materials.js';
 import { PLANET1, NODE_MATERIAL } from './planet.js';
 import { generatePlanet, LOOKS, GEN_VERSION, isLandmark } from './planetgen.js';
-import { RELICS, relicDone, makeOffers, offerTitle, offerText, offerIcon, galaxySVG, relicsHTML, rewardTool, relicUpNext, stellar, stellarHTML, makeSectorPlan, sectorSVG, sectorOf, worldInSector, sectorName } from './journey.js';
+import { RELICS, relicDone, makeOffers, offerTitle, offerText, offerIcon, galaxySVG, relicsHTML, rewardTool, relicUpNext, stellar, stellarHTML, makeSectorPlan, fixPlanNames, sectorSVG, sectorOf, worldInSector, sectorName } from './journey.js';
 
 // ---- which planet are we on? Ember first, then generated planets. The journey (planet number,
 // its seed, the crew who came along, your tools and skills) lives in GAME_KEY; each planet has
@@ -972,6 +972,7 @@ for (const rf of refiners) {
     cost: () => {
       if (!rf.repaired) { const left = {}; for (const [m, n] of Object.entries(rf.repair)) left[m] = n - (rf.paid[m] || 0); return left; }
       const left = {};
+      if (rfUnneeded(rf)) return null;
       for (const m of Object.keys(rfIn(rf))) left[m] = maxIn(m) - (rf.loaded[m] || 0);
       return left;
     },
@@ -985,7 +986,7 @@ for (const rf of refiners) {
       toast(`${rf.name} repaired! Load it at the blue pad, pick up at the green pad.`, true);
       refreshRefiner(rf); renderSite(rf.outSite);
     },
-    extra: () => `<span class="recipe">${recipeHtml(rf)}</span>`,
+    extra: () => (rfUnneeded(rf) && rf.repaired ? `<span class="lock">Nothing needs ${MATERIALS[rf.output].name.toLowerCase()} any more: leftovers come back at the pickup pad</span>` : `<span class="recipe">${recipeHtml(rf)}</span>`),
   });
   rf.outSite = addSite({
     x: rf.outX, z: rf.z, reach: 1.5,
@@ -1064,7 +1065,9 @@ function setRefinerMode(rf, k) {
 function recipeHtml(rf) {
   return Object.entries(rfIn(rf)).map(([m, n]) => `${n}${icon(m, 14)}`).join(' + ') + ` → ${icon(rfOut(rf), 16)}`;
 }
-function canRun(rf) { return rf.repaired && (rf.outs[rfOut(rf)] || 0) < rfStore(rf) && Object.entries(rfIn(rf)).every(([m, n]) => (rf.loaded[m] || 0) >= n); }
+// its item is retired (nothing on this planet needs it): the machine stops taking materials
+function rfUnneeded(rf) { return !rf.mode && retired.has(rf.output); }
+function canRun(rf) { return rf.repaired && !rfUnneeded(rf) && (rf.outs[rfOut(rf)] || 0) < rfStore(rf) && Object.entries(rfIn(rf)).every(([m, n]) => (rf.loaded[m] || 0) >= n); }
 function refreshRefiner(rf) {
   const u = rf.model.userData;
   u.junk.visible = !rf.repaired;
@@ -1093,13 +1096,19 @@ function updateRefiners(dt, t) {
         rf.t = 0;
         for (const [m, n] of Object.entries(rfIn(rf))) rf.loaded[m] -= n;
         rf.outs[rfOut(rf)] = (rf.outs[rfOut(rf)] || 0) + 1;
-        sfx.pop(); renderSite(rf.site);
+        sfx.pop(); renderSite(rf.site); renderSite(rf.outSite);   // the last item of a run updates the tray at once
       }
       if (Math.random() < dt * 4) renderSite(rf.outSite);
     }
     // touch the pickup pad to collect
     // the pickup pad empties the whole tray: one kind, then the other
-    if (rfOutTotal(rf) > 0 && Math.hypot(rf.outX - player.x, rf.z - player.z) < (relicLv('bag') >= 3 ? 3 : 1.5) && bagRoom() > 0 && payT <= 0) {
+    const atPad = Math.hypot(rf.outX - player.x, rf.z - player.z) < (relicLv('bag') >= 3 ? 3 : 1.5);
+    // a machine nobody needs gives back what's still in its hopper
+    if (rfUnneeded(rf) && atPad && bagRoom() > 0 && payT <= 0) {
+      const back = Object.keys(rf.loaded).find((k) => rf.loaded[k] > 0);
+      if (back) { rf.loaded[back]--; payT = 0.1; toBag(back, new THREE.Vector3(rf.x + 2.7, 1.5, rf.z)); renderSite(rf.site); }
+    }
+    if (rfOutTotal(rf) > 0 && atPad && bagRoom() > 0 && payT <= 0) {
       const m = [rf.output, rf.alt && rf.alt.output].find((k) => k && rf.outs[k] > 0);
       rf.outs[m]--; payT = 0.1;
       toBag(m, new THREE.Vector3(rf.x + 2.7, 1.5, rf.z));
@@ -1117,7 +1126,7 @@ const ROCKET_NEED = { fuelCell: SUP_N, airTank: SUP_N, foodPack: SUP_N, ...(P.hu
 rocket.model.position.set(P.rocket.x, 0, P.rocket.z); scene.add(rocket.model);
 colliders.push({ x: P.rocket.x, z: P.rocket.z, r: 1.85 });   // small enough to step onto the white circle on the pad
 rocket.site = addSite({
-  x: P.rocket.x, z: P.rocket.z, reach: 3.3,
+  x: P.rocket.x + 0.75, z: P.rocket.z + 2.35, reach: 0.6,   // the white circle on the pad, nowhere else
   title: () => (rocket.done ? 'Rocket ready' : 'Rocket · restock'),
   doneText: 'READY',
   locked: () => (restore < P.restoreGoal && !rocket.done ? `Bring ${Math.round(P.restoreGoal * 100)}% of the planet to life first (${pctAlive()}%)` : dam && !dam.cleared && !rocket.done ? 'Landmark world: clear the river dam first' : monument && !monument.built && !rocket.done ? 'Landmark world: light the star beacon tower first' : null),
@@ -2822,6 +2831,7 @@ function sectorPlan(sec) {
     game.lmHistory.push(game.plans[sec].landmark.type);
     saveGame();
   }
+  if (!game.plans[sec].namesOk) { fixPlanNames(game.plans[sec], game, P.name); game.plans[sec].namesOk = true; saveGame(); }   // older plans could repeat a name
   return game.plans[sec];
 }
 // a delivery asks for something from the planet you're on now
@@ -2962,7 +2972,19 @@ muteBtn.addEventListener('click', () => { sfx.init(); sfx.toggle(); muteBtn.clas
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 resize();
+// a resource can't sit on a sign, a drop-off pad or under a great rock (you couldn't clear it, or
+// you could mine it through the rock): those nodes are taken away for good
+function clearBlockedNodes() {
+  const spots = sites.map((st) => ({ x: st.x, z: st.z, r: 1.6 })).concat(rockObjs.map((rk) => ({ x: rk.x, z: rk.z, r: 2.6 })));
+  if (monument) spots.push({ x: monument.x, z: monument.z, r: 2.6 });
+  for (const n of nodes) {
+    if (n.blocked) continue;
+    if (spots.some((p) => Math.hypot(p.x - n.x, p.z - n.z) < p.r + 0.8)) { n.blocked = true; n.hp = 0; n.regrow = Infinity; n.r = 0; }
+  }
+}
+clearBlockedNodes();
 const hadSave = load();
+clearBlockedNodes();
 // gold badges count toward the Stellar Award: older journeys start from the badges already in the log
 if (game.badges == null) { game.badges = (game.log || []).filter((l) => l.badge).length + (badge ? 1 : 0); saveGame(); }
 if (!hadSave && game.planet > 0) {
@@ -3048,6 +3070,6 @@ function update(dt) {
 requestAnimationFrame(frame);
 
 // hooks for automated playtesting
-window.__bloom = { relicUpKey, relicUpCost, bench, refreshBench, refreshRefiner, holdWants, dam, ROCKET_NEED, ms, MISSION, rockObjs, critters, openGalaxy, flyTo, offers, grantRelic, completeMission, get targetRock() { return targetRock; }, depot, step: (n) => { for (let i = 0; i < n; i++) update(1 / 30); }, player, bag, tools, gens, nodes, sites, extractors, bridges, refiners, rocket, lost, launch, startBoarding, canStand, save, hut, retired, game, P, computeRetired, get aboard() { return aboard; }, get stayers() { return stayers; }, get boarding() { return boarding; }, shed, openMap, closeMap, get explored() { return explored(); }, reveal, get restore() { return restore; }, begin, give: (m, n) => { bag[m] = (bag[m] || 0) + n; hudDirty = true; } };
+window.__bloom = { sectorPlan, relicUpKey, relicUpCost, bench, refreshBench, refreshRefiner, holdWants, dam, ROCKET_NEED, ms, MISSION, rockObjs, critters, openGalaxy, flyTo, offers, grantRelic, completeMission, get targetRock() { return targetRock; }, depot, step: (n) => { for (let i = 0; i < n; i++) update(1 / 30); }, player, bag, tools, gens, nodes, sites, extractors, bridges, refiners, rocket, lost, launch, startBoarding, canStand, save, hut, retired, game, P, computeRetired, get aboard() { return aboard; }, get stayers() { return stayers; }, get boarding() { return boarding; }, shed, openMap, closeMap, get explored() { return explored(); }, reveal, get restore() { return restore; }, begin, give: (m, n) => { bag[m] = (bag[m] || 0) + n; hudDirty = true; } };
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
